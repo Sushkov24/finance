@@ -1,17 +1,9 @@
+import 'package:finance_tracker/logic/period_strategy.dart';
 import 'package:finance_tracker/models/models.dart';
 
+export 'package:finance_tracker/logic/period_strategy.dart' show PeriodRange;
+
 enum Period { day, week, month, year }
-
-class PeriodRange {
-  const PeriodRange(this.start, this.end);
-
-  final DateTime start;
-
-  /// Exclusive upper bound.
-  final DateTime end;
-
-  bool contains(DateTime value) => !value.isBefore(start) && value.isBefore(end);
-}
 
 class CategoryShare {
   const CategoryShare({
@@ -52,46 +44,32 @@ class AnalyticsResult {
 }
 
 /// Pure calculations for analytics charts (no I/O, easy to test).
+/// Period-specific rules are delegated to [PeriodStrategy] implementations.
 abstract final class AnalyticsCalculator {
-  static const _monthsUk = [
-    'Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер',
-    'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру',
-  ];
+  static PeriodStrategy _strategyFor(Period period) => switch (period) {
+    Period.day => const DayPeriodStrategy(),
+    Period.week => const WeekPeriodStrategy(),
+    Period.month => const MonthPeriodStrategy(),
+    Period.year => const YearPeriodStrategy(),
+  };
 
-  static PeriodRange rangeFor(Period period, DateTime anchor) => switch (period) {
-        Period.day => PeriodRange(
-            DateTime(anchor.year, anchor.month, anchor.day),
-            DateTime(anchor.year, anchor.month, anchor.day + 1),
-          ),
-        Period.week => _weekRange(anchor),
-        Period.month => PeriodRange(
-            DateTime(anchor.year, anchor.month),
-            DateTime(anchor.year, anchor.month + 1),
-          ),
-        Period.year => PeriodRange(DateTime(anchor.year), DateTime(anchor.year + 1)),
-      };
+  static PeriodRange rangeFor(Period period, DateTime anchor) =>
+      _strategyFor(period).rangeFor(anchor);
 
-  static DateTime shift(Period period, DateTime anchor, int steps) => switch (period) {
-        Period.day => DateTime(anchor.year, anchor.month, anchor.day + steps),
-        Period.week => DateTime(anchor.year, anchor.month, anchor.day + 7 * steps),
-        Period.month => DateTime(anchor.year, anchor.month + steps),
-        Period.year => DateTime(anchor.year + steps),
-      };
+  static DateTime shift(Period period, DateTime anchor, int steps) =>
+      _strategyFor(period).shift(anchor, steps);
 
-  static List<String> labels(Period period, PeriodRange range) => switch (period) {
-        Period.day => [for (var h = 0; h < 24; h++) '$h'],
-        Period.week => const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
-        Period.month => [for (var d = 1; d <= _daysIn(range.start); d++) '$d'],
-        Period.year => _monthsUk,
-      };
+  static List<String> labels(Period period, PeriodRange range) =>
+      _strategyFor(period).labels(range);
 
   static AnalyticsResult compute({
     required List<FinanceTransaction> transactions,
     required Period period,
     required DateTime anchor,
   }) {
-    final range = rangeFor(period, anchor);
-    final labelList = labels(period, range);
+    final strategy = _strategyFor(period);
+    final range = strategy.rangeFor(anchor);
+    final labelList = strategy.labels(range);
     final count = labelList.length;
     final incomeBuckets = List<double>.filled(count, 0);
     final expenseBuckets = List<double>.filled(count, 0);
@@ -102,14 +80,15 @@ abstract final class AnalyticsCalculator {
 
     for (final t in transactions) {
       if (!range.contains(t.date)) continue;
-      final index = _bucketIndex(period, t.date);
+      final index = strategy.bucketIndex(t.date);
       if (t.isIncome) {
         income += t.amount;
         incomeBuckets[index] += t.amount;
       } else {
         expense += t.amount;
         expenseBuckets[index] += t.amount;
-        categoryTotals[t.categoryId] = (categoryTotals[t.categoryId] ?? 0) + t.amount;
+        categoryTotals[t.categoryId] =
+            (categoryTotals[t.categoryId] ?? 0) + t.amount;
         categoryRef.putIfAbsent(t.categoryId, () => t);
       }
     }
@@ -134,18 +113,4 @@ abstract final class AnalyticsCalculator {
       ],
     );
   }
-
-  static PeriodRange _weekRange(DateTime anchor) {
-    final start = DateTime(anchor.year, anchor.month, anchor.day - (anchor.weekday - 1));
-    return PeriodRange(start, DateTime(start.year, start.month, start.day + 7));
-  }
-
-  static int _daysIn(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
-
-  static int _bucketIndex(Period period, DateTime t) => switch (period) {
-        Period.day => t.hour,
-        Period.week => t.weekday - 1,
-        Period.month => t.day - 1,
-        Period.year => t.month - 1,
-      };
 }

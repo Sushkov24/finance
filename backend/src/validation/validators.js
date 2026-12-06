@@ -21,6 +21,21 @@ function text({ min = 1, max = 100 } = {}) {
   };
 }
 
+// Порожній рядок або null очищає поле (повертає null), а не вважається відсутнім значенням.
+function clearableText({ max = 500 } = {}) {
+  return {
+    allowEmpty: true,
+    parse(value) {
+      if (value === null) return null;
+      if (typeof value !== 'string') throw new Error('має бути рядком');
+      const trimmed = value.trim();
+      if (trimmed.length === 0) return null;
+      if (trimmed.length > max) throw new Error(`довжина має бути до ${max} символів`);
+      return trimmed;
+    },
+  };
+}
+
 function number({ gt, min, max } = {}) {
   return {
     parse(value) {
@@ -92,7 +107,13 @@ function password() {
   };
 }
 
-function date() {
+function todayIso() {
+  const now = new Date();
+  const localMidnightShift = now.getTimezoneOffset() * 60000;
+  return new Date(now.getTime() - localMidnightShift).toISOString().slice(0, 10);
+}
+
+function date({ notFuture = false } = {}) {
   return {
     parse(value) {
       if (typeof value !== 'string' || !DATE_RE.test(value)) {
@@ -101,6 +122,9 @@ function date() {
       const parsed = new Date(`${value}T00:00:00Z`);
       if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
         throw new Error('неіснуюча дата');
+      }
+      if (notFuture && value > todayIso()) {
+        throw new Error('дата не може бути в майбутньому');
       }
       return value;
     },
@@ -131,7 +155,8 @@ function check(input, schema) {
 
   for (const [name, rule] of Object.entries(schema)) {
     const raw = body[name];
-    if (raw === undefined || raw === null || raw === '') {
+    const absent = raw === undefined || ((raw === null || raw === '') && !rule.allowEmpty);
+    if (absent) {
       if (rule.optional) {
         data[name] = rule.default;
       } else {
@@ -168,6 +193,7 @@ module.exports = {
   parseId,
   id,
   text,
+  clearableText,
   number,
   integer,
   oneOf,

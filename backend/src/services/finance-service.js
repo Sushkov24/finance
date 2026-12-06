@@ -80,6 +80,11 @@ function createFinanceService({ db, repos }) {
 
     // ----- Транзакції -----
     listTransactions(userId, filters) {
+      if (filters.from && filters.to && filters.from > filters.to) {
+        throw new HttpError(400, 'Некоректні дані запиту', [
+          { field: 'to', message: 'не може бути раніше from' },
+        ]);
+      }
       return repos.transactions
         .listByFilters({ userId, ...filters })
         .map(toTransaction);
@@ -99,6 +104,13 @@ function createFinanceService({ db, repos }) {
       if (input.currency === account.currency && input.accountAmount !== input.amount) {
         throw new HttpError(400, 'Некоректні дані запиту', [
           { field: 'accountAmount', message: 'для тієї самої валюти має дорівнювати amount' },
+        ]);
+      }
+
+      // Витрата не може перевищувати залишок рахунку.
+      if (category.type === 'EXPENSE' && input.accountAmount > account.balance) {
+        throw new HttpError(400, 'Некоректні дані запиту', [
+          { field: 'accountAmount', message: 'перевищує залишок на рахунку' },
         ]);
       }
 

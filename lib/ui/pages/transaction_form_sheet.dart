@@ -10,7 +10,10 @@ import 'package:finance_tracker/logic/finance_view_model.dart';
 import 'package:finance_tracker/models/models.dart';
 
 /// Opens the add/edit form. Shows a SnackBar if the save crossed a budget threshold.
-Future<void> showTransactionForm(BuildContext context, {FinanceTransaction? existing}) async {
+Future<void> showTransactionForm(
+  BuildContext context, {
+  FinanceTransaction? existing,
+}) async {
   final warning = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -58,7 +61,11 @@ class _TransactionFormState extends State<_TransactionForm> {
     _categoryId = e?.categoryId;
     _accountId = e?.accountId;
     _currency = e?.currency;
-    _date = DateTime(e?.date.year ?? now.year, e?.date.month ?? now.month, e?.date.day ?? now.day);
+    _date = DateTime(
+      e?.date.year ?? now.year,
+      e?.date.month ?? now.month,
+      e?.date.day ?? now.day,
+    );
     _time = TimeOfDay.fromDateTime(e?.date ?? now);
     _amount = TextEditingController(
       text: e == null ? '' : e.amount.toStringAsFixed(2).replaceAll('.', ','),
@@ -77,11 +84,12 @@ class _TransactionFormState extends State<_TransactionForm> {
       double.tryParse(_amount.text.replaceAll(' ', '').replaceAll(',', '.'));
 
   Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
+      initialDate: _date.isAfter(today) ? today : _date,
       firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      lastDate: today,
       locale: const Locale('uk'),
     );
     if (picked != null) setState(() => _date = picked);
@@ -92,14 +100,19 @@ class _TransactionFormState extends State<_TransactionForm> {
     if (picked != null) setState(() => _time = picked);
   }
 
-  Future<void> _save(int categoryId, int accountId, String accountCurrency) async {
+  Future<void> _save(
+    int categoryId,
+    int accountId,
+    String accountCurrency,
+  ) async {
     final amount = _parsedAmount;
     if (amount == null || amount <= 0) return;
     final currency = _currency ?? accountCurrency;
-    final accountAmount = context
-        .read<ExchangeRateViewModel>()
-        .rates
-        .convert(amount, from: currency, to: accountCurrency);
+    final accountAmount = context.read<ExchangeRateViewModel>().rates.convert(
+      amount,
+      from: currency,
+      to: accountCurrency,
+    );
     if (accountAmount == null) return;
 
     setState(() => _saving = true);
@@ -113,7 +126,13 @@ class _TransactionFormState extends State<_TransactionForm> {
         amount: amount,
         currency: currency,
         accountAmount: accountAmount,
-        date: DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute),
+        date: DateTime(
+          _date.year,
+          _date.month,
+          _date.day,
+          _time.hour,
+          _time.minute,
+        ),
         note: note.isEmpty ? null : note,
       ),
     );
@@ -126,13 +145,17 @@ class _TransactionFormState extends State<_TransactionForm> {
     final isEdit = widget.existing != null;
 
     final categories = vm.categories.where((c) => c.type == _type).toList();
-    final categoryId = categories.any((c) => c.id == _categoryId) ? _categoryId : null;
+    final categoryId = categories.any((c) => c.id == _categoryId)
+        ? _categoryId
+        : null;
     final accounts = vm.accounts;
     final accountId = accounts.any((a) => a.id == _accountId)
         ? _accountId
         : (accounts.isEmpty ? null : accounts[0].id);
     final selectedAccount = accounts.where((a) => a.id == accountId);
-    final accountCurrency = selectedAccount.isEmpty ? Currencies.base : selectedAccount.first.currency;
+    final accountCurrency = selectedAccount.isEmpty
+        ? Currencies.base
+        : selectedAccount.first.currency;
     final currency = _currency ?? accountCurrency;
     final rates = context.watch<ExchangeRateViewModel>().rates;
 
@@ -140,16 +163,21 @@ class _TransactionFormState extends State<_TransactionForm> {
     final hint = amount == null || amount <= 0
         ? 'Введіть суму більше нуля'
         : categoryId == null
-            ? 'Оберіть категорію'
-            : accountId == null
-                ? 'Оберіть рахунок'
-                : rates.convert(amount, from: currency, to: accountCurrency) == null
-                    ? 'Немає курсу для $currency. Спробуйте оновити курси'
-                    : null;
+        ? 'Оберіть категорію'
+        : accountId == null
+        ? 'Оберіть рахунок'
+        : rates.convert(amount, from: currency, to: accountCurrency) == null
+        ? 'Немає курсу для $currency. Спробуйте оновити курси'
+        : null;
     final canSave = hint == null && !_saving;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -157,7 +185,9 @@ class _TransactionFormState extends State<_TransactionForm> {
           children: [
             Text(
               isEdit ? 'Редагування операції' : 'Нова операція',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),
             SegmentedButton<String>(
@@ -176,7 +206,9 @@ class _TransactionFormState extends State<_TransactionForm> {
               selected: {_type},
               onSelectionChanged: (s) => setState(() {
                 _type = s.first;
-                if (!vm.categories.any((c) => c.id == _categoryId && c.type == _type)) {
+                if (!vm.categories.any(
+                  (c) => c.id == _categoryId && c.type == _type,
+                )) {
                   _categoryId = null;
                 }
               }),
@@ -194,9 +226,13 @@ class _TransactionFormState extends State<_TransactionForm> {
             TextField(
               controller: _amount,
               autofocus: !isEdit,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               onChanged: (_) => setState(() {}),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
               decoration: InputDecoration(
                 labelText: 'Сума',
                 prefixText: '${Currencies.symbol(currency)} ',
@@ -211,7 +247,11 @@ class _TransactionFormState extends State<_TransactionForm> {
               children: [
                 for (final c in categories)
                   ChoiceChip(
-                    avatar: Icon(iconFor(c.icon), size: 18, color: colorFromHex(c.color)),
+                    avatar: Icon(
+                      iconFor(c.icon),
+                      size: 18,
+                      color: colorFromHex(c.color),
+                    ),
                     label: Text(c.name),
                     selected: categoryId == c.id,
                     showCheckmark: false,
@@ -253,11 +293,15 @@ class _TransactionFormState extends State<_TransactionForm> {
             TextField(
               controller: _note,
               maxLength: 200,
-              decoration: const InputDecoration(labelText: 'Примітка (необов’язково)'),
+              decoration: const InputDecoration(
+                labelText: 'Примітка (необов’язково)',
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: canSave ? () => _save(categoryId!, accountId!, accountCurrency) : null,
+              onPressed: canSave
+                  ? () => _save(categoryId!, accountId!, accountCurrency)
+                  : null,
               child: Text(isEdit ? 'Зберегти зміни' : 'Додати операцію'),
             ),
             if (hint != null)
@@ -266,7 +310,9 @@ class _TransactionFormState extends State<_TransactionForm> {
                 child: Text(
                   hint,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
           ],

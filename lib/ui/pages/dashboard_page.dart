@@ -28,16 +28,7 @@ class DashboardPage extends StatelessWidget {
     final recent = vm.transactions.take(5).toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image(image: AssetImage('assets/images/logo.png'), height: 28),
-            SizedBox(width: 8),
-            Text('Огляд'),
-          ],
-        ),
-      ),
+      appBar: AppBar(title: const Text('Огляд')),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
         onPressed: () => showTransactionForm(context),

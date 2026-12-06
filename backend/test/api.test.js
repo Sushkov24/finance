@@ -137,7 +137,7 @@ test('витрата зменшує баланс, видалення транз�
       categoryId: 1,
       amount: 200,
       accountAmount: 200,
-      date: '2030-05-10',
+      date: '2025-05-10',
       note: 'Сільпо',
     },
   });
@@ -161,7 +161,7 @@ test('дохід збільшує баланс рахунку', async () => {
       categoryId: 5,
       amount: 500,
       accountAmount: 500,
-      date: '2030-05-01',
+      date: '2025-05-01',
     },
   });
   assert.equal(res.status, 201);
@@ -177,7 +177,7 @@ test('для тієї самої валюти сума в рахунку має 
       categoryId: 1,
       amount: 100,
       accountAmount: 120,
-      date: '2030-05-02',
+      date: '2025-05-02',
     },
   });
   assert.equal(res.status, 400);
@@ -192,7 +192,7 @@ test('міжвалютна операція конвертується у вал
       amount: 10,
       currency: 'USD',
       accountAmount: 415,
-      date: '2030-05-03',
+      date: '2025-05-03',
     },
   });
   assert.equal(res.status, 201);
@@ -226,7 +226,7 @@ test('категорію, що використовується транзакц
       categoryId: 1,
       amount: 50,
       accountAmount: 50,
-      date: '2030-05-04',
+      date: '2025-05-04',
     },
   });
   const res = await call('DELETE', '/categories/1', { token: state.adminToken });
@@ -237,19 +237,19 @@ test('категорію, що використовується транзакц
 test('бюджет: створення, перевірка дубля і статус OK/WARNING/EXCEEDED', async () => {
   const budget = await call('POST', '/budgets', {
     token: state.annaToken,
-    body: { categoryId: 1, limitAmount: 1000, month: 5, year: 2030 },
+    body: { categoryId: 1, limitAmount: 1000, month: 5, year: 2025 },
   });
   assert.equal(budget.status, 201);
 
   const incomeBudget = await call('POST', '/budgets', {
     token: state.annaToken,
-    body: { categoryId: 5, limitAmount: 1000, month: 5, year: 2030 },
+    body: { categoryId: 5, limitAmount: 1000, month: 5, year: 2025 },
   });
   assert.equal(incomeBudget.status, 400);
 
   const duplicate = await call('POST', '/budgets', {
     token: state.annaToken,
-    body: { categoryId: 1, limitAmount: 500, month: 5, year: 2030 },
+    body: { categoryId: 1, limitAmount: 500, month: 5, year: 2025 },
   });
   assert.equal(duplicate.status, 409);
 
@@ -260,10 +260,10 @@ test('бюджет: створення, перевірка дубля і ста�
       categoryId: 1,
       amount: 850,
       accountAmount: 850,
-      date: '2030-05-10',
+      date: '2025-05-10',
     },
   });
-  let status = await call('GET', '/budgets/status?month=5&year=2030', { token: state.annaToken });
+  let status = await call('GET', '/budgets/status?month=5&year=2025', { token: state.annaToken });
   assert.equal(status.body[0].spent, 850);
   assert.equal(status.body[0].level, 'WARNING');
 
@@ -274,10 +274,10 @@ test('бюджет: створення, перевірка дубля і ста�
       categoryId: 1,
       amount: 200,
       accountAmount: 200,
-      date: '2030-05-11',
+      date: '2025-05-11',
     },
   });
-  status = await call('GET', '/budgets/status?month=5&year=2030', { token: state.annaToken });
+  status = await call('GET', '/budgets/status?month=5&year=2025', { token: state.annaToken });
   assert.equal(status.body[0].spent, 1050);
   assert.equal(status.body[0].level, 'EXCEEDED');
 });

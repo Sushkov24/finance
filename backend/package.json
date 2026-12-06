@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test test/api.test.js"
+    "test": "node --test test/api.test.js test/unit/validators.test.js test/integration/database.test.js test/functional/functional.test.js"
   },
   "engines": {
     "node": ">=22"
